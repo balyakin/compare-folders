@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="26" role="img" aria-label="Tk 8.6">
+  <rect width="96" height="26" rx="5" fill="#1e293b"/>
+  <path d="M42 0h49a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H42z" fill="#0f766e"/>
+  <g fill="#fff" font-family="Arial, sans-serif" font-size="12" text-anchor="middle"><text x="21" y="17">Tk</text><text x="69" y="17">8.6</text></g>
+</svg>

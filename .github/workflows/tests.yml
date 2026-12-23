@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Tk and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
+      - name: Show versions
+        run: |
+          python3 --version
+          xvfb-run -a python3 -c "import tkinter as tk; r=tk.Tk(); print('Tk', r.tk.call('info', 'patchlevel')); r.destroy()"
+      - name: Run tests
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" python3 -m unittest discover -s tests -v

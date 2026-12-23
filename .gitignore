@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Сборка PyInstaller
+build/
+dist/
+*.spec
+
+# Отчёты и временные файлы
+two-copies*.html
+.two-copies-*.tmp
+*.zip
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
