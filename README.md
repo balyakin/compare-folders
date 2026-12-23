@@ -1,35 +1,23 @@
-# Две копии
+# Two Copies
+
+**English** · [Русский](README.ru.md)
+
+**Verify both photo backups in one pass.** Choose the folder from your camera card and two backup folders. Two Copies shows which Canon CR3 and JPEG files made it to each backup, even if you moved or renamed them.
 
 [![Python 3.12](docs/assets/badge-python.svg)](https://www.python.org/downloads/)
 [![Tk 8.6](docs/assets/badge-tk.svg)](https://docs.python.org/3/library/tkinter.html)
-[![0 зависимостей](docs/assets/badge-zero-deps.svg)](#быстрый-старт)
-[![Быстрый запуск](docs/assets/badge-start.svg)](#быстрый-старт)
-[![Windows 11 x64](docs/assets/badge-windows.svg)](#сборка-для-windows)
-[![Лицензия MIT](docs/assets/badge-mit.svg)](LICENSE.md)
-[![Тесты](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml/badge.svg)](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml)
+[![Windows 11 x64](docs/assets/badge-windows.svg)](#build-for-windows)
+[![Tests](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml/badge.svg)](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml)
 
-![Окно «Две копии»: таблица кадров, разорванная пара IMG_0002 и найденный original.CR3 для IMG_0003](docs/assets/screenshot.png)
+[Quick start](#quick-start) · [Reading the results](#reading-the-results) · [HTML reports](#html-reports) · [MIT license](LICENSE.md)
 
-*Демо-съёмка. У `IMG_0002` первая копия осталась без JPEG, вторая — без RAW. У `IMG_0003` точный RAW нашёлся под именем `original.CR3`, но старый путь занят другим содержимым. `IMG_0001` просто переехал в `edit/`.*
+![Two Copies showing a missing JPEG in Copy 1, a missing RAW in Copy 2 and a renamed RAW at original.CR3](docs/assets/screenshot-en.png)
 
-Съёмка закончена. Карта отложена. Файлы уже разъехались по двум дискам: что-то переименовано, что-то уехало в `edit/`, а один JPEG так и остался в единственном экземпляре. Глазами такое не поймать. Сверять два дерева вручную — верный способ уснуть на третьем десятке кадров и всё равно пропустить ту самую дырку.
+*For `IMG_0002`, Copy 1 has two RAW files but no JPEG. Copy 2 has two JPEGs but no RAW. For `IMG_0003`, the RAW matches the file named `original.CR3`, and a different file now occupies its old path.*
 
-**«Две копии»** проверяет обе папки за один заход. Три папки. Одна кнопка. Одна таблица, где напротив каждого кадра видно, что нашлось в первой копии и что во второй.
+## Quick start
 
-Имена здесь ничего не решают. Файл может называться как угодно, лежать в любой подпапке, хоть вообще без расширения: совпали длина и SHA-256 всех байтов — значит, копия найдена. А если по старому пути кто-то положил другой файл, вы увидите оба факта сразу, в одной строке. Не придётся сводить два отчёта и гадать, что произошло.
-
-## Почему это удобнее ручной сверки
-
-- **Один запуск вместо двух.** Источник и две копии выбираются рядом. Исходный файл читается за запуск один раз, каждый файл — блоками по 1 МиБ, без загрузки фотографии целиком в память.
-- **Разорванная пара не прячется.** У `IMG_0002` рядом стоят «Копия 1 — нет JPEG» и «Копия 2 — нет RAW». Дубликат RAW в первой папке не закрывает пробел во второй: папки проверяются независимо.
-- **Старый путь — отдельный вопрос.** Точная копия может найтись под другим именем. Это не отменяет предупреждение «По исходному пути другое содержимое», если по исходному относительному пути лежит не тот файл.
-- **Видно, где кончается уверенность.** Недоступный файл, ссылка, junction, файл с несколькими жёсткими ссылками — всё это попадает в список причин неполноты. Если обход был неполным, общего «всё хорошо» не будет. Точка.
-- **Только чтение.** В выбранных папках программа ничего не создаёт, не переименовывает и не меняет. Отчёт сохраняется в отдельную папку снаружи и никогда не затирает уже существующий файл.
-- **Автономный HTML.** Один файл, который открывается без сети и нормально печатается. В нём все кадры запуска, даже если в окне включён фильтр.
-
-## Быстрый старт
-
-Нужен **Python 3.12 x64** и **Tk 8.6**. Для запуска — всё. Никаких `pip install`: приложение использует только стандартную библиотеку.
+Run Two Copies from the project folder with **Python 3.12** and **Tk 8.6**. The app uses only the Python standard library. It works offline and leaves all three folders untouched.
 
 **Windows 11 x64**
 
@@ -38,8 +26,6 @@ py -3.12 -m tkinter
 py -3.12 app.py
 ```
 
-Первая команда открывает пустое тестовое окно Tk — его можно сразу закрыть. Вторая запускает «Две копии». Готовый `TwoCopies.exe` кладётся в [Releases](https://github.com/balyakin/compare-folders/releases); если сборки там ещё нет, запускайте из исходников.
-
 **Linux**
 
 ```bash
@@ -47,97 +33,65 @@ python3 -m tkinter
 python3 app.py
 ```
 
-Если `tkinter` не установлен, в Ubuntu и Debian понадобится пакет `python3-tk`: `sudo apt install python3-tk`. На Windows и macOS Tk обычно уже идёт вместе с Python с [python.org](https://www.python.org/downloads/).
+Close the Tk test window before running the second command. On Ubuntu or Debian, install Tk with `sudo apt install python3-tk` if needed.
 
-## Маршрут фотографа
+### Check a shoot
 
-1. Остановите копирование, конвертацию и редактирование. Проверка рассчитана на спокойные, не меняющиеся под руками папки.
-2. Выберите **Источник**, **Копию 1** и **Копию 2**. Роли фиксированы: обе копии сравниваются с источником, а не друг с другом.
-3. Нажмите **«Проверить обе копии»**. Пока идёт чтение, видно, сколько уже прочитано, и есть кнопка **«Отменить»**.
-4. Смотрите таблицу. Сверху — кадры с неподтверждёнными частями, затем полные кадры с замечаниями, потом всё остальное.
-5. Выберите строку и нажмите `Enter` или щёлкните по ней. Внизу появятся исходные файлы, все найденные пути, статусы RAW и JPEG в каждой копии и предупреждения по старым путям.
-6. Флажок **«Только с замечаниями»** оставляет в таблице только проблемные строки. Сводка и отчёт при этом по-прежнему относятся ко всему запуску.
-7. Нужно поделиться результатом — **«Сохранить HTML…»**. Папку для отчёта выберите вне трёх проверяемых деревьев.
-8. Исправили файлы другой программой? **«Проверить заново»**, `F5` или `Ctrl+Enter`. Каждый запуск читает файлы с нуля; при смене любого пути старые данные исчезают сразу.
+1. Pause transfers and edits. Choose three separate folders on local or removable drives. None can be inside another.
+2. Select the **source** with `Alt+1`, **Copy 1** with `Alt+2` and **Copy 2** with `Alt+3`.
+3. Press `F5` or `Ctrl+Enter` to check both copies. Press `Esc` to cancel.
+4. Select a frame and press `Enter` to see the source files, every matching path and any warnings. Frames with missing or unverified files appear first.
+5. Press `Ctrl+S` to save a report outside the three folders. After correcting any issues, press `F5` for a fresh scan.
 
-С клавиатуры работает всё основное: `Tab` — переход по элементам, `Enter` — подробности кадра или нажатие кнопки в фокусе, `F5` / `Ctrl+Enter` — проверка, `Esc` — отмена, `Ctrl+S` — сохранить отчёт, `Alt+1` / `Alt+2` / `Alt+3` — выбор папки. Пути в полях и в панели подробностей можно выделять и копировать.
+<details>
+<summary>Controls in the Russian desktop interface</summary>
 
-## Что именно проверяется
+The app and its HTML reports use Russian. The screenshot above shows the controls in English.
 
-### Форматы и кадры
+| Control | Label in the app |
+| --- | --- |
+| Source, Copy 1, Copy 2 | Источник, Копия 1, Копия 2 |
+| Check both copies / Check again | Проверить обе копии / Проверить заново |
+| Show only frames with issues | Только с замечаниями |
+| Save HTML | Сохранить HTML… |
+| Cancel | Отменить |
 
-В источнике рекурсивно ищутся обычные файлы `.cr3`, `.jpg` и `.jpeg` — регистр расширения не важен. Всё остальное (MOV, XMP, другие RAW, случайные файлы) остаётся за рамками проверки, но его количество показывается отдельно. Это ограничение написано прямо в окне до запуска и повторяется в отчёте.
+</details>
 
-Ключ кадра — относительный путь исходника без последнего расширения, с сохранением регистра. `100/IMG_7.CR3` и `101/IMG_7.JPG` дают два разных неполных кадра. `a.b.CR3` и `a.b.jpg` — один кадр `a.b`. А `A.CR3` и `a.JPG` не склеиваются.
+## Reading the results
 
-### Как ищется копия
+Each frame gets **four checks**. Both the RAW and the JPEG must be present in each backup. Extra copies on one drive cannot fill a gap on the other.
 
-В каждой папке-копии просматриваются все доступные обычные файлы во всех подпапках. Скрытые — тоже. Файлы без расширения — тоже. Имя, дата, расширение и место в дереве не важны.
+| Result | What it means |
+| --- | --- |
+| **Found** | At least one file matches the source file by size and SHA-256. The details list every known match. |
+| **No exact copy** | The scan covered the entire backup and found no match. |
+| **Unverified** | A read error or a skipped item prevents a conclusion. Check the errors for that folder. |
+| **Source issue** | A source file is missing, empty, ambiguous or identical in content to another source file. |
 
-Совпадение — это совпадение длины и SHA-256 **всех** байтов непустого исходного файла и файла в данной папке. Одинаковый размер, время изменения, имя или первые блоки сами по себе ничего не подтверждают. Это проверка байтов, а не декодирование RAW: программа не разбирает EXIF, не оценивает сохранность правок и не обещает, что снимок вообще открывается. Она сравнивает содержимое.
+A frame can have four matches and still carry a warning. A different file may occupy the original path, or several paths may contain the same file. **Show only frames with issues** filters the table. The totals and report always cover the entire scan.
 
-### Старый путь
+If a folder cannot be scanned completely, the app keeps confirmed matches and marks the overall result as incomplete. An inaccessible root stops the check. If the contents change between scans, Two Copies discards the result so you can run it again after transfers finish.
 
-Отдельно проверяется, что лежит в копии по тому же относительному пути с разделителями `/`. Расширение и регистр учитываются. Если по старому пути лежит файл с другим содержимым, в подробностях и HTML будет строка **«По исходному пути другое содержимое»** — даже когда точная копия нашлась в другом месте. Если пути нет, а копия обойдена не полностью, честный ответ — «Исходный путь не проверен».
+## How matching works
 
-Одинаковое имя файла в чужой папке старым путём не считается.
+- **Source.** Two Copies scans subfolders for `.cr3`, `.jpg` and `.jpeg`, ignoring extension case. It counts other files separately, including videos, XMP sidecars and other RAW formats.
+- **Pairs.** The relative path without the final extension identifies a frame. `100/IMG_7.CR3` pairs with `100/IMG_7.JPG`. A JPEG in `101/` belongs to a different frame. The folder and file stem are case-sensitive.
+- **Backups.** Two Copies checks every accessible regular file, including hidden files and files without extensions. It reads each source file once in 1 MiB blocks and compares the byte count and SHA-256 of the entire nonempty file against each backup independently.
+- **Original paths.** The app also checks the exact relative path, including case and extension. A match elsewhere and a conflict at the original path appear together.
+- **Skipped items.** Symbolic links, junctions, other reparse points, offline placeholders, files with multiple hard links and special files appear in the scan issues. The app does not follow links.
 
-### Когда проверка неполная
+**Check storage and image quality separately.** Two folders can share a physical drive. The app flags matching device IDs, and different IDs cannot guarantee independent storage. A matching file can still contain a damaged photo. Two Copies does not decode RAW files, inspect EXIF or verify edits.
 
-Символические ссылки, junction и прочие точки повторной обработки, облачные/offline-объекты, файлы с несколькими жёсткими ссылками и специальные объекты копию не подтверждают. Их содержимое не открывается, ветка по ссылке не обходится. Всё это попадает в ошибки обхода с относительным путём и ролью папки.
+## HTML reports
 
-Недоступный корень останавливает запуск с ошибкой. Недоступный подкаталог или отдельный файл оставляют результат на экране, но делают его неполным. Если файлы изменились между первым и контрольным обходом — программа сбрасывает результат и просит дождаться окончания копирования и повторить. Никакого кэша между запусками нет.
+Save a self-contained, printable report in an existing folder outside the three scanned trees. The report includes the completion time, folder names, relative paths, results for every frame and any scan errors. **Review names and paths before sharing.** It contains no absolute paths, photos, hashes, scripts or external resources.
 
-## Статусы без тумана
+Two Copies saves the first report as `two-copies.html` and numbers later files to avoid overwriting anything. On POSIX systems the destination must support hard links. Each report records a completed check. The app keeps no scan history and does not monitor, copy, delete or repair files.
 
-У каждого кадра четыре проверки: RAW и JPEG в первой копии, RAW и JPEG во второй.
+## Build for Windows
 
-| Статус | Что означает |
-|---|---|
-| **Найдено** | В этой папке есть хотя бы один файл с точным совпадением длины и SHA-256. Перечислены все известные пути. При неполном обходе это нижняя граница: известных путей может быть меньше реального. |
-| **Нет точной копии** | Совпадений нет, и вся эта папка просмотрена без ошибок и пропусков. |
-| **Не проверено** | Исходный файл не прочитан, исходной части нет при неполном обходе источника, либо в копии есть ошибка или пропуск — отсутствие совпадения ещё ничего не доказывает. |
-| **Проблема в источнике** | Часть нельзя однозначно проверить по источнику: нет части, одновременно есть `.JPG` и `.jpeg`, исходный файл пуст или одинаковое непустое содержимое встречается у нескольких исходных файлов. Все исходные пути при этом показываются. |
-
-У ячейки есть ещё наблюдение за старым путём: `same`, `different`, `absent`, `unknown` или `na`. В окне и HTML из него получаются понятные предупреждения, а не сырые коды.
-
-Кадр считается полностью подтверждённым, только когда все четыре проверки имеют статус «Найдено». Заголовок над таблицей говорит одно из пяти:
-
-- **«Все части найдены в обеих папках»** — всё подтверждено, замечаний нет.
-- **«Все части найдены, есть замечания»** — части на месте, но, например, старый путь занят другим файлом или у совпадения несколько путей.
-- **«Есть неподтверждённые части»** — хотя бы одна проверка не «Найдено».
-- **«Проверка неполная»** — были ошибки обхода или пропуски. Общий успех запрещён, найденные количества помечаются как наблюдаемые.
-- **«В источнике нет CR3, JPG или JPEG»** — проверять нечего. Это не успех.
-
-Сводка устроена просто: `Кадров N · Полностью найдены C · Совпадений F из 4N`, затем `Нет копии M · Не проверено U · Проблемы источника S`, затем `Проблемы обхода P · Посторонние файлы источника I`. Проблемы источника не выдаются за потери в копиях. Блок ошибок по ролям остаётся на экране даже при пустой таблице или включённом фильтре.
-
-## Носители, отчёт и сохранение
-
-**Папки могут находиться на одном носителе. Программа сравнивает содержимое файлов. Открываются ли снимки, нужно проверить отдельно.**
-
-Если у выбранных папок совпадает `st_dev`, окно и отчёт отдельно называют роли, которые могут относиться к одному тому. Разные значения `st_dev` независимости дисков не доказывают. Карту программа не чистит и не предлагает.
-
-Проверка идёт по стабильному дереву: на время чтения копирование и правку лучше остановить. Это не атомарный снимок диска. Параллельная враждебная подмена пути и правка с восстановлением всех проверяемых метаданных остаются за пределами гарантий. Чтение может изменить время последнего доступа средствами ОС — восстанавливать его программа не пытается.
-
-Перед сохранением на экране написано: **«Отчёт содержит имена папок, файлов и относительные пути. Проверьте их перед передачей»**. В автономный HTML попадают время завершения с часовым поясом, заголовок, сводка, порядок ролей и конечные имена папок, охват форматов, метод проверки, ошибки по ролям, предупреждение о носителях, подпись о возможном совпадении томов и все кадры.
-
-Чего в отчёте нет: абсолютных путей, серийных номеров томов, содержимого фотографий, хешей, скриптов, ссылок, картинок и внешних ресурсов. Имена файлов попадают туда только как текст — с экранированием разметки и видимым обозначением управляющих и невидимых символов вроде перевода строки или U+202E. Файл описывает уже завершённый запуск и за новыми изменениями не следит.
-
-Сохранить отчёт можно только в существующую папку вне трёх проверяемых деревьев. Накопитель отсоединён, размещение не проверить? Запись отклоняется, просмотр остаётся на месте — подключите диск и повторите. Существующие файлы не перезаписываются: при занятом имени появится `two-copies-2.html`, потом `two-copies-3.html` и так далее.
-
-Сборка HTML и запись идут в фоновом потоке. Временный файл `.two-copies-*.tmp` живёт только в выбранной папке отчёта. Если ОС запретила уборку или программа аварийно завершилась, он может остаться; по маске при запуске такие файлы не удаляются. На POSIX публикация использует жёсткую ссылку на собственный готовый временный файл: файловая система без поддержки жёстких ссылок получит ошибку сохранения. Сбой уборки после успешной публикации тоже возможен — тогда рядом с готовым HTML останется временный файл.
-
-## Ограничения первой версии
-
-- Только локальные обычные папки на локальных и съёмных дисках. MTP-устройства без буквы диска, облачные заглушки, сетевые пути и специальные устройства — вне сценария.
-- Поддерживается пара «CR3 + JPEG». Если у кадра одновременно лежат `.JPG` и `.jpeg` или несколько RAW с тем же основанием, это неоднозначность источника, а не попытка угадать.
-- RAW не декодируется. EXIF, права на правку и целостность самого снимка не проверяются.
-- Любая ошибка чтения или обхода делает результат неполным. Подтверждённые совпадения при этом сохраняются.
-- Нет истории, фонового мониторинга, сетевых запросов, копирования и исправления файлов.
-
-## Сборка для Windows
-
-Проверка Tk и сборка выполняются на Windows 11 x64 из каталога `compare-folders` в PowerShell:
+Run these commands in PowerShell on Windows 11 x64 from the project folder. Close each window after checking that it opens.
 
 ```powershell
 py -3.12 -m tkinter
@@ -147,32 +101,28 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Закройте тестовое окно. Дальше — сборка и упаковка всего каталога `dist\TwoCopies`, а не одиночного exe:
+Package the entire `dist\TwoCopies` folder so the executable ships with its runtime, both guides and the license.
 
 ```powershell
 .\.venv\Scripts\python.exe -m PyInstaller --clean --onedir --windowed --name TwoCopies app.py
 Copy-Item README.md dist\TwoCopies\README.md
+Copy-Item README.ru.md dist\TwoCopies\README.ru.md
 Copy-Item LICENSE.md dist\TwoCopies\LICENSE.md
 Copy-Item docs dist\TwoCopies\docs -Recurse
 Compress-Archive -Path dist\TwoCopies -DestinationPath dist\TwoCopies-win-x64.zip
 ```
 
-Установка Python на компьютере получателя не нужна. Сборка Windows из Linux не выполнялась и не обещается: актуальное состояние сборки и приёмки — в [acceptance.md](acceptance.md).
-
-## Разработка и тесты
+## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v               # 91 тест; без дисплея 7 оконных и Windows junction пропущены
-xvfb-run -a python3 -m unittest discover -s tests -v  # 91 тест; пропущен только Windows junction
-python3 app.py
+python3 -m unittest discover -s tests -v
+xvfb-run -a -s "-screen 0 1920x1080x24" python3 -m unittest discover -s tests -v
 ```
 
-В наборе — эталонная съёмка из ТЗ, прямой эталон `read_bytes()`, подмена `read_bytes()` для проверки блочного чтения, отказы доступа, отмена, изменения во время чтения, ссылки и жёсткие ссылки, сохранение без перезаписи, опасные имена в HTML, 5 000 полных пар и сценарии окна Tk. На Linux оконные тесты гоняются под Xvfb; для GitHub подготовлен [workflow проверок](.github/workflows/tests.yml) на Ubuntu 24.04. Один и тот же прогон выполняет и `tests/test_app.py`, и остальные модули.
+The [test workflow](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml) runs the full suite on Ubuntu with a virtual display. Tests use temporary folders and cover renamed files, split pairs, access errors, interrupted scans, HTML escaping, report collisions and a shoot with 5,000 pairs. The junction test runs only on Windows.
 
-Тесты не трогают пользовательские фотографии: каждый создаёт собственный временный каталог. Импорт `app.py` не открывает окно, не запускает потоки и не пишет файлы — Tk импортируется только в `main()`.
+See the [verification report in Russian](https://github.com/balyakin/compare-folders/blob/main/acceptance.md) for platform coverage and measurements.
 
-Подробный протокол — эталонные результаты, таблица §10.2, нагрузка 5 000 кадров, журнал проверок и исправлений и список ожидающих проверок Windows — лежит в [acceptance.md](acceptance.md). Если коротко: переносимая часть проверена на Linux, сборка и приёмка распакованного ZIP на Windows 11 x64 ещё ожидают.
+## License
 
-## Лицензия
-
-MIT. Copyright (c) 2026 Evgeny Balyakin. Полный текст — в [LICENSE.md](LICENSE.md).
+[MIT](LICENSE.md) · Copyright © 2026 Evgeny Balyakin
