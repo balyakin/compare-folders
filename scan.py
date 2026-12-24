@@ -184,10 +184,14 @@ class Catalog:
     files: dict[str, Key | None]
     issues: list[tuple[str, str]]
     ignored: int
+    # mtime_ns успешно прочитанных файлов; нужен только для подсказки при
+    # конфликте содержимого по старому пути.
+    mtimes: dict[str, int] = field(default_factory=dict)
 
 
 def read_catalog(root, listing, stop, advance):
     files = {}
+    mtimes = {}
     issues = listing.issues.copy()
     for rel, expected in sorted(listing.files.items()):
         checkpoint(stop)
@@ -198,4 +202,6 @@ def read_catalog(root, listing, stop, advance):
             files[rel] = digest(root / rel, expected, stop, advance)
         except OSError:
             issues.append((rel, "Не удалось полностью прочитать файл"))
-    return Catalog(files, sorted(issues), listing.ignored)
+        else:
+            mtimes[rel] = expected[3]
+    return Catalog(files, sorted(issues), listing.ignored, mtimes)

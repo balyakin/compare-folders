@@ -18,10 +18,13 @@ from report import (
     SCOPE_LIMITATION,
     TABLE_HEADERS,
     cell_lines,
+    conflict_time_line,
     detail_lines,
     device_note,
     empty_table_message,
     filtered_rows,
+    format_mtime,
+    format_mtime_short,
     frame_sort_key,
     html_cell,
     issue_lines,
@@ -150,6 +153,83 @@ class VisibleAndCells(unittest.TestCase):
             ["Проблема в источнике", "Несколько вариантов в источнике"],
         )
 
+    def test_conflict_times_only_on_hash_mismatch(self):
+        source_ns = 1770002100 * 1_000_000_000
+        old_ns = 1770002200 * 1_000_000_000
+        conflict = Cell(
+            "found",
+            ("found.bin",),
+            "different",
+            source_mtime_ns=source_ns,
+            old_mtime_ns=old_ns,
+        )
+        expected_line = (
+            "Время изменения (локальное): источник "
+            f"{format_mtime(source_ns)} → по старому пути {format_mtime(old_ns)}"
+        )
+        self.assertEqual(conflict_time_line(conflict), expected_line)
+        lines = cell_lines(conflict)
+        self.assertEqual(
+            lines,
+            [
+                "Найдено",
+                "По исходному пути другое содержимое",
+                expected_line,
+                "found.bin",
+            ],
+        )
+        self.assertIn(expected_line, html_cell(conflict))
+        self.assertIn(html_cell(conflict), render_html(
+            Result(
+                roots=(Path("/secret/Card"), Path("/secret/A"), Path("/secret/B")),
+                catalogs=(Catalog({}, [], 0), Catalog({}, [], 0), Catalog({}, [], 0)),
+                rows=(Frame("F", ("F.CR3",), ("F.JPG",), (conflict,
+                                                            Cell("found", ("x",), "same"),
+                                                            Cell("missing", (), "absent"),
+                                                            Cell("found", ("y",), "same"))),),
+                finished="2026-12-22T10:00:00+00:00",
+                devices=(1, 2, 3),
+            )
+        ))
+
+        # Время не выводится, если хеши совпали или старого пути нет.
+        same = Cell(
+            "found", ("x",), "same", source_mtime_ns=source_ns, old_mtime_ns=old_ns
+        )
+        absent = Cell(
+            "missing", (), "absent", source_mtime_ns=source_ns, old_mtime_ns=old_ns
+        )
+        self.assertIsNone(conflict_time_line(same))
+        self.assertIsNone(conflict_time_line(absent))
+        self.assertNotIn("Время изменения", "\n".join(cell_lines(same)))
+        self.assertNotIn("Время изменения", "\n".join(cell_lines(absent)))
+        clean_copy = row_summary(
+            Frame("F", ("F.CR3",), ("F.JPG",), (conflict, Cell("found", ("x",), "same"),
+                                                Cell("found", ("a",), "same"),
+                                                Cell("found", ("b",), "same"))),
+            1,
+        )
+        self.assertEqual(clean_copy, "Обе части есть")
+
+        # Непроверенная ячейка с конфликтом старого пути тоже получает времена.
+        unknown = Cell(
+            "unknown", (), "different", "Копия проверена не полностью",
+            source_mtime_ns=source_ns, old_mtime_ns=old_ns,
+        )
+        self.assertIn(expected_line, cell_lines(unknown))
+        conflict_row = Frame(
+            "F", ("F.CR3",), ("F.JPG",),
+            (conflict, Cell("missing", (), "absent"), unknown, Cell("missing", (), "absent")),
+        )
+        self.assertIn(
+            f"{format_mtime_short(source_ns)} → {format_mtime_short(old_ns)}",
+            row_summary(conflict_row, 1),
+        )
+        self.assertEqual(format_mtime(None), "нет данных")
+        self.assertEqual(format_mtime_short(None), "—")
+        self.assertEqual(format_mtime(10**30), "недоступно")
+        self.assertEqual(format_mtime_short(10**30), "—")
+
     def test_html_cell_escapes_names_and_encodes_controls(self):
         cell = Cell("found", ('<x>&"\n\u202e',), "same")
         html = html_cell(cell)
@@ -265,11 +345,17 @@ class ReferenceHtml(unittest.TestCase):
             self.assertIn("IMG_0003", rows[1][0][1])
             self.assertIn("Нет точной копии", rows[1][1][1])
             self.assertIn("По исходному пути другое содержимое", rows[1][1][1])
+            conflict = next(r for r in first.rows if r.name == "IMG_0003").cells[0]
+            self.assertIn(format_mtime(conflict.source_mtime_ns), rows[1][1][1])
+            self.assertIn(format_mtime(conflict.old_mtime_ns), rows[1][1][1])
+            self.assertIn("→ по старому пути", rows[1][1][1])
             self.assertIn("Найдено", rows[1][2][1])
+            self.assertNotIn("Время изменения", rows[1][2][1])
             # Третья — 0001: переименованный RAW во второй копии.
             self.assertIn("IMG_0001", rows[2][0][1])
             self.assertIn("edit/portrait.CR3", rows[2][3][1])
             self.assertNotIn("По исходному пути другое содержимое", rows[2][3][1])
+            self.assertNotIn("Время изменения", rows[2][3][1])
 
             second = verify((card, a2, b), Event())
             html2 = render_html(second)
@@ -281,6 +367,10 @@ class ReferenceHtml(unittest.TestCase):
             self.assertIn("IMG_0003", rows2[1][0][1])
             self.assertIn("original.CR3", rows2[1][1][1])
             self.assertIn("По исходному пути другое содержимое", rows2[1][1][1])
+            conflict2 = next(r for r in second.rows if r.name == "IMG_0003").cells[0]
+            self.assertIn(format_mtime(conflict2.source_mtime_ns), rows2[1][1][1])
+            self.assertIn(format_mtime(conflict2.old_mtime_ns), rows2[1][1][1])
+            self.assertIn("→ по старому пути", rows2[1][1][1])
             self.assertIn("Найдено", rows2[1][1][1])
             self.assertIn("edit/portrait.CR3", html2)
             self.assertIn("Есть неподтверждённые части", html2)
@@ -311,9 +401,15 @@ class ReferenceHtml(unittest.TestCase):
             self.assertEqual(row_summary(rows["IMG_0001"], 1), "RAW переименован · JPEG есть")
             self.assertEqual(row_summary(rows["IMG_0002"], 0), "Нет JPEG · RAW ×2")
             self.assertEqual(row_summary(rows["IMG_0002"], 1), "Нет RAW · JPEG ×2")
+            conflict = rows["IMG_0003"].cells[0]
+            self.assertEqual(conflict.at_path, "different")
+            conflict_suffix = (
+                f" · {format_mtime_short(conflict.source_mtime_ns)} → "
+                f"{format_mtime_short(conflict.old_mtime_ns)}"
+            )
             self.assertEqual(
                 row_summary(rows["IMG_0003"], 0),
-                "Нет RAW · по пути другое содержимое",
+                "Нет RAW · старый путь занят" + conflict_suffix,
             )
             self.assertEqual(row_summary(rows["IMG_0003"], 1), "Обе части есть")
             self.assertTrue(all(attention(row) == (row.name != "IMG_0001") for row in first.rows))
@@ -341,9 +437,15 @@ class ReferenceHtml(unittest.TestCase):
                 ["IMG_0002", "IMG_0003"],
             )
             rows2 = {row.name: row for row in second.rows}
+            conflict2 = rows2["IMG_0003"].cells[0]
+            self.assertEqual(conflict2.at_path, "different")
+            conflict2_suffix = (
+                f" · {format_mtime_short(conflict2.source_mtime_ns)} → "
+                f"{format_mtime_short(conflict2.old_mtime_ns)}"
+            )
             self.assertEqual(
                 row_summary(rows2["IMG_0003"], 0),
-                "RAW найден, по пути другое содержимое",
+                "RAW найден, старый путь занят" + conflict2_suffix,
             )
             self.assertEqual(headline(second), "Есть неподтверждённые части")
 
@@ -362,8 +464,8 @@ class ReferenceHtml(unittest.TestCase):
         first = row_summary(row, 0)
         second = row_summary(row, 1)
         self.assertIn("исходный путь не проверен", first)
-        self.assertIn("по пути другое содержимое", first)
-        self.assertIn("по пути другое содержимое", second)
+        self.assertIn("старый путь занят", first)
+        self.assertIn("старый путь занят", second)
         self.assertIn("исходный путь не проверен", second)
 
 

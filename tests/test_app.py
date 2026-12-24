@@ -408,11 +408,22 @@ class WindowTests(unittest.TestCase):
         win.start_button.invoke()
         self._wait_ready()
         self.assertEqual(totals(win.result), (3, 1, 9, 3, 0, 0))
+        conflict = next(r for r in win.result.rows if r.name == "IMG_0003").cells[0]
+        conflict_suffix = (
+            f" · {report.format_mtime_short(conflict.source_mtime_ns)} → "
+            f"{report.format_mtime_short(conflict.old_mtime_ns)}"
+        )
+        self.assertEqual(conflict.source_mtime_ns, 1770000000 * 1_000_000_000)
+        self.assertEqual(conflict.old_mtime_ns, 1770000000 * 1_000_000_000)
         self.assertEqual(
             [win.tree.item(iid, "values") for iid in win.tree.get_children()],
             [
                 ("IMG_0002", "Нет JPEG · RAW ×2", "Нет RAW · JPEG ×2"),
-                ("IMG_0003", "Нет RAW · по пути другое содержимое", "Обе части есть"),
+                (
+                    "IMG_0003",
+                    "Нет RAW · старый путь занят" + conflict_suffix,
+                    "Обе части есть",
+                ),
                 ("IMG_0001", "Обе части есть", "RAW переименован · JPEG есть"),
             ],
         )
@@ -513,7 +524,15 @@ class WindowTests(unittest.TestCase):
         second_values = [win.tree.item(iid, "values") for iid in win.tree.get_children()]
         self.assertEqual(second_values[0][0], "IMG_0002")
         self.assertEqual(second_values[1][0], "IMG_0003")
-        self.assertEqual(second_values[1][1], "RAW найден, по пути другое содержимое")
+        conflict2 = next(r for r in win.result.rows if r.name == "IMG_0003").cells[0]
+        conflict2_suffix = (
+            f" · {report.format_mtime_short(conflict2.source_mtime_ns)} → "
+            f"{report.format_mtime_short(conflict2.old_mtime_ns)}"
+        )
+        self.assertEqual(
+            second_values[1][1],
+            "RAW найден, старый путь занят" + conflict2_suffix,
+        )
         win.tree.selection_set("row-1")
         win.tree.focus("row-1")
         win._on_tree_activate()
@@ -521,6 +540,10 @@ class WindowTests(unittest.TestCase):
         second_detail = win.detail_text.get("1.0", "end")
         self.assertIn("original.CR3", second_detail)
         self.assertIn("По исходному пути другое содержимое", second_detail)
+        self.assertIn("Время изменения (локальное)", second_detail)
+        self.assertIn(report.format_mtime(conflict2.source_mtime_ns), second_detail)
+        self.assertIn(report.format_mtime(conflict2.old_mtime_ns), second_detail)
+        self.assertIn("→ по старому пути", second_detail)
         self.assertIn("10 из 12", win.summary_labels[0].cget("text"))
         self.assertNotIn("9 из 12", win.summary_labels[0].cget("text"))
 

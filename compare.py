@@ -22,6 +22,10 @@ class Cell:
     hits: tuple[str, ...] = ()
     at_path: str = "na"
     reason: str = ""
+    # Заполняются только при at_path == "different": время изменения
+    # исходника и файла, занимающего старый путь в копии.
+    source_mtime_ns: int | None = None
+    old_mtime_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -72,12 +76,19 @@ def decide(paths, src, counts, dst, index):
         old = "unknown"
     else:
         old = "same" if dst.files[rel] == key else "different"
+    source_mtime = None
+    old_mtime = None
+    if old == "different":
+        source_mtime = getattr(src, "mtimes", {}).get(rel)
+        old_mtime = getattr(dst, "mtimes", {}).get(rel)
     hits = index.get(key, ())
     if hits:
-        return Cell("found", hits, old)
+        return Cell("found", hits, old, "", source_mtime, old_mtime)
     if dst.issues:
-        return Cell("unknown", (), old, "Копия проверена не полностью")
-    return Cell("missing", (), old)
+        return Cell(
+            "unknown", (), old, "Копия проверена не полностью", source_mtime, old_mtime
+        )
+    return Cell("missing", (), old, "", source_mtime, old_mtime)
 
 
 def frames(catalogs, stop):

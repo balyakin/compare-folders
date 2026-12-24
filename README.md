@@ -71,6 +71,8 @@ Each frame gets **four checks**. Both the RAW and the JPEG must be present in ea
 
 A frame can have four matches and still carry a warning. A different file may occupy the original path, or several paths may contain the same file. **Show only frames with issues** filters the table. The totals and report always cover the entire scan.
 
+When a different file occupies the original path, the [Russian interface](docs/assets/screenshot.png) shows both modification times beside the warning. In `18.12 21:04 → 19.12 09:12`, the first time belongs to the source file and the second to the file at the original path in the backup. The frame details and HTML report show full local dates and UTC offsets. Copying can change timestamps, so Two Copies uses only size and SHA-256 to decide whether files match.
+
 If a folder cannot be scanned completely, the app keeps confirmed matches and marks the overall result as incomplete. An inaccessible root stops the check. If the contents change between scans, Two Copies discards the result so you can run it again after transfers finish.
 
 ## How matching works
@@ -85,7 +87,7 @@ If a folder cannot be scanned completely, the app keeps confirmed matches and ma
 
 ## HTML reports
 
-Save a self-contained, printable report in an existing folder outside the three scanned trees. The report includes the completion time, folder names, relative paths, results for every frame and any scan errors. **Review names and paths before sharing.** It contains no absolute paths, photos, hashes, scripts or external resources.
+Save a self-contained, printable report in an existing folder outside the three scanned trees. The report includes the completion time, folder names, relative paths, results for every frame, modification times for conflicting files and any scan errors. **Review names, paths and timestamps before sharing.** It contains no absolute paths, photos, hashes, scripts or external resources.
 
 Two Copies saves the first report as `two-copies.html` and numbers later files to avoid overwriting anything. On POSIX systems the destination must support hard links. Each report records a completed check. The app keeps no scan history and does not monitor, copy, delete or repair files.
 
@@ -119,7 +121,7 @@ python3 -m unittest discover -s tests -v
 xvfb-run -a -s "-screen 0 1920x1080x24" python3 -m unittest discover -s tests -v
 ```
 
-The [test workflow](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml) runs the full suite on Ubuntu with a virtual display. Tests use temporary folders and cover renamed files, split pairs, access errors, interrupted scans, HTML escaping, report collisions and a shoot with 5,000 pairs. The junction test runs only on Windows.
+The [test workflow](https://github.com/balyakin/compare-folders/actions/workflows/tests.yml) runs the full suite on Ubuntu with a virtual display. Tests use temporary folders and cover renamed files, split pairs, timestamps for conflicting files, access errors, interrupted scans, HTML escaping, report collisions and a shoot with 5,000 pairs. The junction test runs only on Windows.
 
 See the [verification report in Russian](https://github.com/balyakin/compare-folders/blob/main/acceptance.md) for platform coverage and measurements.
 

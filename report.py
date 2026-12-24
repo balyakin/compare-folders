@@ -2,6 +2,7 @@
 
 import os
 import unicodedata
+from datetime import datetime
 from html import escape
 from itertools import combinations, count
 from pathlib import Path
@@ -52,6 +53,59 @@ def visible(text):
     )
 
 
+def _local_datetime(ns):
+    try:
+        return datetime.fromtimestamp(ns / 1_000_000_000).astimezone()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def format_mtime(ns):
+    """Локальное время изменения файла с явным смещением UTC."""
+    if ns is None:
+        return "нет данных"
+    moment = _local_datetime(ns)
+    if moment is None:
+        return "недоступно"
+    zone = moment.strftime("%z")
+    if zone:
+        zone = f" UTC{zone[:3]}:{zone[3:]}"
+    return moment.strftime("%d.%m.%Y %H:%M:%S") + zone
+
+
+def format_mtime_short(ns):
+    """Компактная запись для строки таблицы; полная дата есть в подробностях."""
+    if ns is None:
+        return "—"
+    moment = _local_datetime(ns)
+    if moment is None:
+        return "—"
+    return moment.strftime("%d.%m %H:%M")
+
+
+def conflict_time_line(cell):
+    if cell.at_path != "different":
+        return None
+    if cell.source_mtime_ns is None and cell.old_mtime_ns is None:
+        return None
+    return (
+        "Время изменения (локальное): источник "
+        f"{format_mtime(cell.source_mtime_ns)} → по старому пути "
+        f"{format_mtime(cell.old_mtime_ns)}"
+    )
+
+
+def _with_conflict_times(text, cell):
+    if cell.at_path != "different":
+        return text
+    if cell.source_mtime_ns is None and cell.old_mtime_ns is None:
+        return text
+    return (
+        f"{text} · {format_mtime_short(cell.source_mtime_ns)} → "
+        f"{format_mtime_short(cell.old_mtime_ns)}"
+    )
+
+
 def cell_lines(cell, partial=False):
     labels = {
         "found": "Найдено",
@@ -64,6 +118,9 @@ def cell_lines(cell, partial=False):
         lines.append(cell.reason)
     if cell.at_path == "different":
         lines.append("По исходному пути другое содержимое")
+        time_line = conflict_time_line(cell)
+        if time_line:
+            lines.append(time_line)
     elif cell.at_path == "unknown":
         lines.append("Исходный путь не проверен")
     if partial:
@@ -191,7 +248,7 @@ def source_paths_text(paths):
 def _part_brief(cell, part):
     if cell.state == "found":
         if cell.at_path == "different":
-            return 3, f"{part} найден, по пути другое содержимое"
+            return 3, _with_conflict_times(f"{part} найден, старый путь занят", cell)
         if cell.at_path == "unknown":
             return 3, f"{part} найден · исходный путь не проверен"
         if len(cell.hits) > 1:
@@ -201,13 +258,15 @@ def _part_brief(cell, part):
         return 6, f"{part} есть"
     if cell.state == "missing":
         if cell.at_path == "different":
-            return 0, f"Нет {part} · по пути другое содержимое"
+            return 0, _with_conflict_times(f"Нет {part} · старый путь занят", cell)
         if cell.at_path == "unknown":
             return 0, f"Нет {part} · исходный путь не проверен"
         return 0, f"Нет {part}"
     if cell.state == "unknown":
         if cell.at_path == "different":
-            return 2, f"{part} не проверено · по пути другое содержимое"
+            return 2, _with_conflict_times(
+                f"{part} не проверено · старый путь занят", cell
+            )
         if cell.at_path == "unknown":
             return 2, f"{part} не проверено · исходный путь не проверен"
         if cell.reason == "Источник проверен не полностью":

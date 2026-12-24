@@ -660,7 +660,7 @@ class TwoCopiesWindow:
         if width < 200 or abs(width - self._last_tree_width) < 8:
             return
         self._last_tree_width = width
-        frame_width = max(110, int(width * 0.24))
+        frame_width = max(110, int(width * 0.18))
         copy_width = max(150, (width - frame_width - 4) // 2)
         self.tree.column("frame", width=frame_width)
         self.tree.column("copy1", width=copy_width)

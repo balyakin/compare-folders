@@ -16,6 +16,8 @@ from report import (
     cell_lines,
     detail_lines,
     filtered_rows,
+    format_mtime,
+    format_mtime_short,
     html_cell,
     render_html,
     row_summary,
@@ -513,7 +515,7 @@ class AmbiguityAndDuplicates(unittest.TestCase):
             self.assertTrue(attention(row))
             self.assertEqual(headline(first), "Все части найдены, есть замечания")
             self.assertEqual(filtered_rows(first, True), (row,))
-            self.assertIn("другое содержимое", row_summary(row, 0))
+            self.assertIn("старый путь занят", row_summary(row, 0))
             self.assertIn("renamed_no_ext", html_cell(raw_cell))
             self.assertIn("другое содержимое", html_cell(raw_cell))
 
@@ -525,6 +527,103 @@ class AmbiguityAndDuplicates(unittest.TestCase):
             self.assertEqual(raw2.at_path, "same")
             self.assertEqual(first.rows[0].cells[0].hits, ("renamed_no_ext",))
             self.assertEqual(first.rows[0].cells[0].at_path, "different")
+
+
+class ConflictMtimeTests(unittest.TestCase):
+    def test_times_shown_only_when_old_path_hash_differs(self):
+        with TemporaryDirectory() as td:
+            source_ns = 1770000100 * 1_000_000_000
+            old_ns = 1770000200 * 1_000_000_000
+            other_copy_ns = 1770000300 * 1_000_000_000
+            src = {"IMG_1.CR3": b"raw-source", "IMG_1.JPG": b"jpg-source"}
+            a = {
+                "IMG_1.CR3": b"wrong-bytes-at-old-path",
+                "IMG_1.JPG": b"jpg-source",
+                "found/raw.bin": b"raw-source",
+            }
+            b = src.copy()
+            card, dest_a, dest_b = make_three(Path(td), src, a, b)
+            os.utime(card / "IMG_1.CR3", ns=(source_ns, source_ns))
+            os.utime(dest_a / "IMG_1.CR3", ns=(old_ns, old_ns))
+            # Та же байтовая копия с другим mtime: совпадение и никаких времён.
+            os.utime(dest_b / "IMG_1.CR3", ns=(other_copy_ns, other_copy_ns))
+            r = verify((card, dest_a, dest_b), Event())
+            row = r.rows[0]
+            conflict = row.cells[0]
+            same = row.cells[2]
+            self.assertEqual(totals(r), (1, 1, 4, 0, 0, 0))
+            self.assertEqual(
+                (conflict.state, conflict.hits, conflict.at_path),
+                ("found", ("found/raw.bin",), "different"),
+            )
+            self.assertEqual(conflict.source_mtime_ns, source_ns)
+            self.assertEqual(conflict.old_mtime_ns, old_ns)
+            self.assertEqual(
+                (same.state, same.hits, same.at_path),
+                ("found", ("IMG_1.CR3",), "same"),
+            )
+            self.assertIsNone(same.source_mtime_ns)
+            self.assertIsNone(same.old_mtime_ns)
+            for cell in (row.cells[1], row.cells[3]):
+                self.assertEqual(cell.at_path, "same")
+                self.assertIsNone(cell.source_mtime_ns)
+                self.assertIsNone(cell.old_mtime_ns)
+            self.assertTrue(complete(row))
+            self.assertTrue(attention(row))
+
+            lines = cell_lines(conflict)
+            self.assertIn("По исходному пути другое содержимое", lines)
+            self.assertIn("Время изменения (локальное)", "\n".join(lines))
+            self.assertIn(format_mtime(source_ns), "\n".join(lines))
+            self.assertIn(format_mtime(old_ns), "\n".join(lines))
+            self.assertNotIn("Время изменения", "\n".join(cell_lines(same)))
+
+            summary_a = row_summary(row, 0)
+            self.assertIn("RAW найден, старый путь занят", summary_a)
+            self.assertIn(
+                f"{format_mtime_short(source_ns)} → {format_mtime_short(old_ns)}",
+                summary_a,
+            )
+            self.assertEqual(row_summary(row, 1), "Обе части есть")
+            detail = "\n".join(detail_lines(row, r))
+            self.assertIn("Время изменения (локальное)", detail)
+            self.assertIn(format_mtime(old_ns), detail)
+            html = render_html(r)
+            self.assertIn("Время изменения (локальное)", html)
+            self.assertIn(format_mtime(source_ns), html)
+            self.assertIn(format_mtime(old_ns), html)
+
+    def test_missing_part_gets_times_for_conflict_but_not_for_absent_path(self):
+        with TemporaryDirectory() as td:
+            source_ns = 1770001100 * 1_000_000_000
+            old_ns = 1770001200 * 1_000_000_000
+            src = {"IMG_2.CR3": b"raw-source", "IMG_2.JPG": b"jpg-source"}
+            a = {"IMG_2.CR3": b"old-conflicting-raw", "IMG_2.JPG": b"jpg-source"}
+            b = {"IMG_2.JPG": b"jpg-source"}
+            card, dest_a, dest_b = make_three(Path(td), src, a, b)
+            os.utime(card / "IMG_2.CR3", ns=(source_ns, source_ns))
+            os.utime(dest_a / "IMG_2.CR3", ns=(old_ns, old_ns))
+            r = verify((card, dest_a, dest_b), Event())
+            row = r.rows[0]
+            conflict = row.cells[0]
+            absent = row.cells[2]
+            self.assertEqual(
+                (conflict.state, conflict.at_path), ("missing", "different")
+            )
+            self.assertEqual(
+                (conflict.source_mtime_ns, conflict.old_mtime_ns),
+                (source_ns, old_ns),
+            )
+            self.assertEqual((absent.state, absent.at_path), ("missing", "absent"))
+            self.assertIsNone(absent.source_mtime_ns)
+            self.assertIsNone(absent.old_mtime_ns)
+            summary = row_summary(row, 0)
+            self.assertIn("Нет RAW · старый путь занят", summary)
+            self.assertIn(
+                f"{format_mtime_short(source_ns)} → {format_mtime_short(old_ns)}",
+                summary,
+            )
+            self.assertNotIn("→", row_summary(row, 1))
 
 
 class SizeBlockAndVolume(unittest.TestCase):

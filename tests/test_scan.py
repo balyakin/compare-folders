@@ -461,6 +461,30 @@ class DigestChecks(unittest.TestCase):
         with self.assertRaises(scan.Cancelled):
             scan.read_catalog(self.base, listing, stop, lambda n: None)
 
+    def test_read_catalog_remembers_mtime_only_for_read_files(self):
+        p1 = put(self.base, "a.CR3", b"aaa")
+        p2 = put(self.base, "b.JPG", b"bbb")
+        ns = 1770000123456789000
+        os.utime(p1, ns=(ns, ns))
+        expected_ns = os.stat(p1).st_mtime_ns
+        listing = scan.inventory(self.base, True, Event())
+        self.assertEqual(listing.files["a.CR3"][3], expected_ns)
+        real_digest = scan.digest
+
+        def one_fails(path, expected, stop, advance):
+            if path.name == "b.JPG":
+                raise PermissionError(errno.EACCES, "нет доступа", str(path))
+            return real_digest(path, expected, stop, advance)
+
+        with patch("scan.digest", side_effect=one_fails):
+            catalog = scan.read_catalog(self.base, listing, Event(), lambda n: None)
+        self.assertEqual(catalog.mtimes, {"a.CR3": expected_ns})
+        self.assertNotIn("b.JPG", catalog.mtimes)
+        self.assertIsNone(catalog.files["b.JPG"])
+        self.assertEqual(
+            catalog.issues, [("b.JPG", "Не удалось полностью прочитать файл")]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
